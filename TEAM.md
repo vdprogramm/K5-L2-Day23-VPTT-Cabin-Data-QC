@@ -2,7 +2,7 @@
 
 - Tên nhóm: **VPTT**
 - Level/lớp: **K5 · L2–L3 (L23)**
-- URL fork public: `https://github.com/vdprogramm/K5-L23-Day23-VPTT-Cabin-Data-QC`
+- URL fork public: `https://github.com/vdprogramm/K5-L2-Day23-VPTT-Cabin-Data-QC`
 
 | MSSV | Họ và tên | Phần việc | Người kiểm chéo |
 | --- | --- | --- | --- |
