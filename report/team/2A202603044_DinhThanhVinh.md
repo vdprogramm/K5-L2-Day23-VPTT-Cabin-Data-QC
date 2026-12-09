@@ -13,6 +13,7 @@
   - TODO-5: kiểm trùng `point_id` trong group (`trung_point_id`), thiếu skeleton (`thieu_skeleton`), `occluded=1` + `outside=1` (`occ_va_out`), và đảo trái/phải theo ảnh (`dao_trai_phai`).
 - **Quy tắc nhờ AI (`ket-qua/prompt_ai.md`)**: viết prompt 4 phần cho `ear_vs_nhan`, sửa các lỗi bản AI sinh (ngưỡng cứng `0.2`, thiếu lọc `outside=="0"`, nhân đôi cờ 2 mắt) và kiểm chứng tự động trong `tests/test_qc.py` đạt **5/5 cờ** trên bộ sai cố ý, **0/5 cờ** trên bộ đúng.
 - **Đối chiếu issue**: phụ trách xác nhận nhóm cờ DMS trong `ket-qua/issue_list.csv` (`I-019, I-020, I-022..I-026, I-029..I-031, I-034`) kèm ảnh bằng chứng `cab_1001_ear.png`, `cab_1002_f45.png`, `cab_1003_f162.png`, `cab_1004_f100.png`, `cab_1005_f204.png`, `cab_1006_f225.png`, `cab_1007_f170.png`.
+- **Soát fork & nghiệm thu cuối**: kiểm tra toàn bộ hồ sơ nộp trên nhánh `main` sau hợp nhất nhóm, chạy lại `python -m unittest discover -s tests` (17/17 PASS) và đối chiếu tái tạo `ket-qua/report_CAB-B01.csv` (68 cờ, sai lệch `(0, 0)`).
 
 ## Điều rút ra
 
