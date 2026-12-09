@@ -54,7 +54,8 @@ def nap_lo(lo):
     L["phieu"] = {r["consent_id"]: r for r in doc_csv(os.path.join(hd, "phieu_dong_y.csv"))}
     L["chia_tap"] = {r["file"]: r["split"] for r in doc_csv(os.path.join(hd, "chia_tap.csv"))}
     L["kich_ban"] = {r["scenario"]: r for r in doc_csv(os.path.join(hd, "kich_ban.csv"))}
-    L["muc_tieu"] = json.load(open(os.path.join(hd, "muc_tieu.json"), encoding="utf-8"))
+    with open(os.path.join(hd, "muc_tieu.json"), encoding="utf-8") as f:
+        L["muc_tieu"] = json.load(f)
     # DMS
     L["frames"] = defaultdict(list)                    # clip -> list dòng frames.csv (đã sắp theo frame)
     for r in doc_csv(os.path.join(dd, "frames.csv")):
@@ -76,7 +77,8 @@ def nap_lo(lo):
     L["pose"] = defaultdict(dict)                      # person_ann_id -> {point: dòng pose_points.csv}
     for r in doc_csv(os.path.join(od, "pose_points.csv")):
         L["pose"][int(r["person_ann_id"])][int(r["point"])] = r
-    L["vung_ghe"] = json.load(open(os.path.join(od, "so_do_ghe.json"), encoding="utf-8"))["vung"]
+    with open(os.path.join(od, "so_do_ghe.json"), encoding="utf-8") as f:
+        L["vung_ghe"] = json.load(f)["vung"]
     return L
 
 def diem_dung_duoc(L, clip, frame):
@@ -363,6 +365,20 @@ def todo5_bai3_cau_truc(L):
         _gop_khoang_va_co(clip, dao_f, "dao_trai_phai", "cao", "Bài 3",
                           lambda s, e: f"đảo trái/phải theo ảnh ({s}-{e})")
 
+def _pose_visible(r_pt):
+    """Kiểm tra một điểm pose có toạ độ hợp lệ và đang Visible."""
+    return bool(r_pt and r_pt["x"] != "" and r_pt["occluded"] == "0" and r_pt["outside"] == "0")
+
+def _ve_mat_na_polygon(ann, w, h):
+    """Rasterize toàn bộ polygon của annotation seatbelt thành mảng bool (h, w)."""
+    im = Image.new("L", (w, h), 0)
+    dr = ImageDraw.Draw(im)
+    for poly in ann.get("segmentation", []):
+        pts = [(poly[i], poly[i + 1]) for i in range(0, len(poly), 2)]
+        if len(pts) >= 3:
+            dr.polygon(pts, fill=1)
+    return np.array(im, dtype=bool)
+
 def _ghe_theo_hong(L, person_id):
     """Xác định tên vùng ghế dựa trên trung điểm cặp hông (pose 12, 13)."""
     pts = L["pose"].get(person_id, {})
@@ -390,23 +406,14 @@ def todo6_bai2_mat_na(L):
         for p in persons:
             at = p.get("attributes", {})
             pts = L["pose"].get(p["id"], {})
-            sh_ok = (not pts) or any(pt in pts and pts[pt]["x"] != "" and pts[pt]["occluded"] == "0"
-                                     and pts[pt]["outside"] == "0" for pt in (6, 7))
+            sh_ok = (not pts) or any(_pose_visible(pts.get(pt)) for pt in (6, 7))
             seat = at.get("seat")
             hip_seat = _ghe_theo_hong(L, p["id"])
             if (at.get("belt") == "fastened" and sh_ok and seat not in diag_seats
                     and (hip_seat is None or hip_seat not in diag_seats)):
                 flag("oms", img_id, f"ann={p['id']}", "thieu_mat_na", "cao", "Bài 2",
                      f"ghế {seat} belt=fastened nhưng thiếu mặt nạ diagonal")
-        masks = {}
-        for b in belts:
-            im = Image.new("L", (w, h), 0)
-            dr = ImageDraw.Draw(im)
-            for poly in b.get("segmentation", []):
-                pts = [(poly[i], poly[i + 1]) for i in range(0, len(poly), 2)]
-                if len(pts) >= 3:
-                    dr.polygon(pts, fill=1)
-            masks[b["id"]] = np.array(im, dtype=bool)
+        masks = {b["id"]: _ve_mat_na_polygon(b, w, h) for b in belts}
         for i in range(len(belts)):
             for j in range(i + 1, len(belts)):
                 b1, b2 = belts[i], belts[j]
@@ -425,7 +432,7 @@ def todo6_bai2_mat_na(L):
                 pts = L["pose"].get(p["id"], {})
                 for wr in (10, 11):
                     r_pt = pts.get(wr)
-                    if r_pt and r_pt["x"] != "" and r_pt["occluded"] == "0" and r_pt["outside"] == "0":
+                    if _pose_visible(r_pt):
                         wx, wy = int(round(float(r_pt["x"]))), int(round(float(r_pt["y"])))
                         if 0 <= wx < w and 0 <= wy < h and m[wy, wx]:
                             flag("oms", img_id, f"ann={b['id']};{p['id']}", "mat_na_phu_tay", "cao", "Bài 2",
@@ -444,11 +451,11 @@ def todo7_bai4_pose(L):
             if not pts:
                 flag("oms", img_id, f"ann={pid}", "thieu_pose", "cao", "Bài 4", "person không có pose 17 điểm")
                 continue
-            oo = [pt for pt, r in pts.items() if r["occluded"] == "1" and r["outside"] == "1"]
+            oo = sorted(pt for pt, r in pts.items() if r["occluded"] == "1" and r["outside"] == "1")
             if oo:
                 flag("oms", img_id, f"ann={pid}", "pose_occ_out", "cao", "Bài 4",
                      f"điểm {oo} vừa occluded=1 vừa outside=1")
-            vis = sum(1 for r in pts.values() if r["x"] != "" and r["occluded"] == "0" and r["outside"] == "0")
+            vis = sum(1 for r in pts.values() if _pose_visible(r))
             head_ok = any(pt in pts and pts[pt]["x"] != "" and pts[pt]["outside"] == "0" for pt in MOC_DAU)
             scopes = {r["scope"] for r in pts.values() if r["scope"]}
             if vis < NGUONG_POSE_VISIBLE and head_ok and "UNCERTAIN_SCOPE" not in scopes:
@@ -558,9 +565,7 @@ def tuychon_oms_nang_cao(L):
                 flag("oms", img_id, f"ann={p['id']}", "seat_theo_hong", "tb", "Bài 1 × Bài 4 (+)",
                      f"trung điểm hông ở {hip_seat} nhưng seat={at.get('seat')}")
             if at.get("belt") == "fastened" and pts:
-                sh_vis = any(pt in pts and pts[pt]["x"] != "" and pts[pt]["occluded"] == "0"
-                             and pts[pt]["outside"] == "0" for pt in (6, 7))
-                if not sh_vis:
+                if not any(_pose_visible(pts.get(pt)) for pt in (6, 7)):
                     flag("oms", img_id, f"ann={p['id']}", "belt_khong_can_cu", "tb", "Bài 1 (+)",
                          "belt=fastened nhưng cả hai vai 6,7 đều không Visible")
         for cs in cseats:

@@ -13,7 +13,7 @@
 
 | Việc | Người phụ trách | Bằng chứng |
 | --- | --- | --- |
-| Setup và tích hợp script | Đinh Thành Vinh & Nguyễn Khánh Tùng | `src/kiem_cabin.py`, kết quả lô luyện 40/40 (`100,0% recall`, `100,0% precision` bắt buộc trên `cham_report.py`), `ket-qua/prompt_ai.md`, `tests/test_qc.py` (14/14 test pass) |
+| Setup và tích hợp script | Đinh Thành Vinh & Nguyễn Khánh Tùng | `src/kiem_cabin.py`, kết quả lô luyện 40/40 (`100,0% recall`, `100,0% precision` bắt buộc trên `cham_report.py`), `ket-qua/prompt_ai.md`, `tests/test_qc.py` (17/17 test pass) |
 | Đối chiếu cờ DMS, OMS và hồ sơ | Võ Tiến Phát & Phạm Đức Thọ | `ket-qua/issue_list.csv` (48 dòng `I-001..I-048`, đủ 10/10 OMS mức `cao`) & `ket-qua/issue/` (32 ảnh PNG) |
 | Tổng hợp Ô 4 và quyết định lô | Nguyễn Khánh Tùng | `report/team/group_report.md`, quyết định **Hold / Rework** dẫn mã `I-001..I-048` |
 | Soát fork và hồ sơ nộp | Đinh Thành Vinh & Nguyễn Khánh Tùng | `ket-qua/report_CAB-B01.csv` (68 cờ, 50 mức `cao`), `report/team/<MSSV>_<HoTen>.md`, `tests/test_qc.py` |

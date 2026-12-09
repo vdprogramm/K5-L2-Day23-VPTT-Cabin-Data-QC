@@ -31,7 +31,7 @@ Nhóm **VPTT** chọn nhờ AI viết quy tắc kiểm **`ear_vs_nhan`** (TODO-4
 
 ## Code sinh ra và các điểm nhóm đã sửa sau khi rà soát
 
-Đoạn xử lý cốt lõi tích hợp trong `todo4_dms_ear(L)` tại [src/kiem_cabin.py](../../src/kiem_cabin.py):
+Đoạn xử lý cốt lõi tích hợp trong `todo4_dms_ear(L)` tại [src/kiem_cabin.py](../src/kiem_cabin.py):
 
 ```python
 med = {m: (statistics.median(v) if v else None) for m, v in open_vals.items()}
@@ -57,7 +57,7 @@ Những chỗ nhóm phải chỉnh sửa từ bản AI viết ban đầu trướ
 
 ## Thử trước khi tin (chạy kiểm thử tự động trong `tests/test_qc.py`)
 
-Kiểm thử được tự động hoá trong `CabinQCRulesTest.test_todo4_ear_5_bad_and_5_good_synthetic` tại [tests/test_qc.py](../../tests/test_qc.py) (chạy trực tiếp bằng `python -m unittest tests/test_qc.py -v`), trên 10 clip tổng hợp (mỗi clip 30 frame, chỉ dùng tọa độ giả lập cho 6 điểm mắt):
+Kiểm thử được tự động hoá trong `CabinQCRulesTest.test_todo4_ear_5_bad_and_5_good_synthetic` tại [tests/test_qc.py](../tests/test_qc.py) (chạy trực tiếp bằng `python -m unittest tests/test_qc.py -v`), trên 10 clip tổng hợp (mỗi clip 30 frame, chỉ dùng tọa độ giả lập cho 6 điểm mắt):
 
 ### Bộ thử 1 — 5 ca SAI cố ý (kỳ vọng: đúng 5 cờ)
 - `syn_bad_1`..`syn_bad_5`: mỗi clip có 24 frame mở bình thường (`EAR = 0.30`, `eye = open`) và đoạn 6 frame (`10-15`) mắt trái bị tụt xuống `EAR = 0.05` (`< 0.45 * 0.30 = 0.135`) trong khi vẫn gán nhãn `eye = open`.

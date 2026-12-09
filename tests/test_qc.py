@@ -234,6 +234,103 @@ class CabinQCRulesTest(unittest.TestCase):
                 ],
             )
 
+    def test_todo6_mask_overlap_and_wrist_in_diagonal(self):
+        L = {
+            "coco": {"images": [{"id": 2, "width": 200, "height": 200}]},
+            "ten_lop": {1: "person", 4: "seatbelt"},
+            "vung_ghe": {"S1": [0, 0, 200, 200]},
+            "anh": {2: [
+                {"id": 10, "category_id": 1, "attributes": {"seat": "S1", "belt": "fastened"}},
+                {"id": 20, "category_id": 4, "attributes": {"part": "diagonal", "seat": "S1"},
+                 "segmentation": [[20, 20, 80, 20, 80, 80, 20, 80]]},
+                {"id": 21, "category_id": 4, "attributes": {"part": "lap", "seat": "S1"},
+                 "segmentation": [[30, 30, 90, 30, 90, 90, 30, 90]]},
+                {"id": 22, "category_id": 4, "attributes": {"part": "lap", "seat": "S2"},
+                 "segmentation": [[120, 120, 160, 120, 160, 160, 120, 160]]},
+            ]},
+            "pose": {
+                10: {
+                    6: {"x": "70", "y": "30", "occluded": "0", "outside": "0"},
+                    10: {"x": "50", "y": "50", "occluded": "0", "outside": "0"},
+                    11: {"x": "55", "y": "55", "occluded": "1", "outside": "0"},
+                },
+            },
+        }
+        with patch.object(qc, "FLAGS", []):
+            qc.todo6_bai2_mat_na(L)
+            self.assertEqual(
+                [(fl["quy_tac"], fl["vi_tri"]) for fl in qc.FLAGS],
+                [("mat_na_trung", "ann=20;21"), ("mat_na_phu_tay", "ann=20;10")],
+            )
+
+    def test_todo7_pose_checks_and_crossed_arms_exception(self):
+        def _pt(x, y, occ="0", out="0", scope=""):
+            return {"x": str(x), "y": str(y), "occluded": occ, "outside": out, "scope": scope}
+
+        L = {
+            "ten_lop": {1: "person"},
+            "anh": {3: [
+                {"id": 1, "category_id": 1, "attributes": {}},
+                {"id": 2, "category_id": 1, "attributes": {}},
+                {"id": 3, "category_id": 1, "attributes": {}},
+                {"id": 4, "category_id": 1, "attributes": {}},
+                {"id": 5, "category_id": 1, "attributes": {}},
+            ]},
+            "pose": {
+                # #1 thiếu pose hoàn toàn -> thieu_pose
+                # #2 khoanh tay hợp lệ (vai/hông đúng L<R, cổ tay 10-11 bắt chéo) -> 0 cờ
+                2: {
+                    1: _pt(100, 50), 2: _pt(110, 45), 3: _pt(90, 45), 4: _pt(115, 50), 5: _pt(85, 50),
+                    6: _pt(130, 100), 7: _pt(70, 100), 10: _pt(80, 150), 11: _pt(120, 150),
+                    12: _pt(125, 190), 13: _pt(75, 190),
+                },
+                # #3 đảo vai L>R và điểm 14 vừa occluded vừa outside -> pose_occ_out + pose_dao_lr
+                3: {
+                    1: _pt(100, 50), 2: _pt(110, 45), 3: _pt(90, 45), 4: _pt(115, 50), 5: _pt(85, 50),
+                    6: _pt(70, 100), 7: _pt(130, 100), 14: _pt(120, 240, occ="1", out="1"),
+                },
+                # #4 chỉ 5 điểm đầu Visible, thiếu scope -> pose_thieu_scope
+                4: {1: _pt(100, 50), 2: _pt(110, 45), 3: _pt(90, 45), 4: _pt(115, 50), 5: _pt(85, 50)},
+                # #5 chỉ 5 điểm đầu Visible nhưng đã gắn UNCERTAIN_SCOPE -> 0 cờ
+                5: {
+                    1: _pt(100, 50, scope="UNCERTAIN_SCOPE"), 2: _pt(110, 45, scope="UNCERTAIN_SCOPE"),
+                    3: _pt(90, 45, scope="UNCERTAIN_SCOPE"), 4: _pt(115, 50, scope="UNCERTAIN_SCOPE"),
+                    5: _pt(85, 50, scope="UNCERTAIN_SCOPE"),
+                },
+            },
+        }
+        with patch.object(qc, "FLAGS", []):
+            qc.todo7_bai4_pose(L)
+            self.assertEqual(
+                [(fl["vi_tri"], fl["quy_tac"]) for fl in qc.FLAGS],
+                [
+                    ("ann=1", "thieu_pose"),
+                    ("ann=3", "pose_occ_out"),
+                    ("ann=3", "pose_dao_lr"),
+                    ("ann=4", "pose_thieu_scope"),
+                ],
+            )
+
+    def test_issue_list_oms_coverage_and_evidence_images(self):
+        root = Path(__file__).resolve().parents[1]
+        with (root / "ket-qua" / "report_CAB-B01.csv").open(encoding="utf-8", newline="") as f:
+            report_rows = list(csv.DictReader(f))
+        with (root / "ket-qua" / "issue_list.csv").open(encoding="utf-8", newline="") as f:
+            issue_rows = list(csv.DictReader(f))
+        self.assertGreaterEqual(len(issue_rows), 20)
+        issue_keys = {
+            (r["phan"], r["doi_tuong"], r["vi_tri"], r["quy_tac_script"])
+            for r in issue_rows
+        }
+        oms_high = [r for r in report_rows if r["phan"] == "oms" and r["muc"] == "cao"]
+        self.assertTrue(oms_high)
+        for row in oms_high:
+            self.assertIn((row["phan"], row["doi_tuong"], row["vi_tri"], row["quy_tac"]), issue_keys)
+        for row in issue_rows:
+            ev = row["anh_cat_hoac_toa_do"]
+            if ev.startswith("ket-qua/"):
+                self.assertTrue((root / ev).is_file(), f"Thiếu ảnh bằng chứng: {ev}")
+
     def test_cab_l01_perfect_required_score_and_b01_report_reproducible(self):
         root = Path(__file__).resolve().parents[1]
         funcs = (
