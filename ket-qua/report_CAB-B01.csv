@@ -35,7 +35,6 @@ dms,cab_1001,226-288,frame_thieu_su_kien,cao,DMS,mouth=yawn liên tục 63 frame
 dms,cab_1003,230-277,frame_thieu_su_kien,cao,DMS,eye=closed liên tục 48 frame nhưng thiếu sự kiện eyes_closed
 dms,cab_1004,300-304,gia_tri_khong_hop_le,cao,DMS,nhãn frame ngoài GIA_TRI tại 300-304
 dms,cab_1004,70-109,su_kien_vs_frame,cao,DMS,dòng 6: sự kiện eyes_closed chứa frame eye=open
-dms,cab_1007,156-194,su_kien_vs_frame,cao,DMS,dòng 10: sự kiện eyes_closed chứa frame eye=open
 dms,cab_1007,156-185,chong_lan,cao,DMS,eyes_closed dòng 9 và 10 chồng nhau
 dms,cab_1003,154-171,ear_vs_nhan,cao,DMS × Bài 3,eye=open nhưng EAR mattrai < 45% trung vị clip
 dms,cab_1004,92-109,ear_vs_nhan,cao,DMS × Bài 3,"eye=open nhưng EAR matphai, mattrai < 45% trung vị clip"
@@ -46,7 +45,6 @@ dms,cab_1006,220-230,occ_va_out,cao,Bài 3,điểm vừa occluded=1 vừa outsid
 oms,17,ann=117,thieu_mat_na,cao,Bài 2,ghế S2 belt=fastened nhưng thiếu mặt nạ diagonal
 oms,19,ann=131;132,mat_na_trung,cao,Bài 2,hai mặt nạ trùng 92% (>30%)
 oms,21,ann=146;145,mat_na_phu_tay,cao,Bài 2,mặt nạ dây #146 phủ lên cổ tay Visible (điểm 10 của #145)
-oms,38,ann=246,thieu_mat_na,cao,Bài 2,ghế S4 belt=fastened nhưng thiếu mặt nạ diagonal
 oms,23,ann=160,pose_dao_lr,cao,Bài 4,"đảo L/R theo ảnh ở cặp (7,6)"
 oms,26,ann=180,pose_occ_out,cao,Bài 4,điểm [14] vừa occluded=1 vừa outside=1
 oms,28,ann=194,pose_thieu_scope,tb,Bài 4,chỉ 5/17 điểm Visible nhưng thiếu scope=UNCERTAIN_SCOPE
@@ -58,11 +56,8 @@ dms,cab_1008,126-173,mar_vs_nhan,tb,DMS × Bài 3 (+),MAR > 0.65 liên tục 48 
 dms,cab_1003,,lech_kich_ban,tb,DMS × Ô 1 (+),DMS-03 kỳ vọng {'eyes_closed': 2} nhưng có {'eyes_closed': 1}
 dms,cab_1005,,lech_kich_ban,tb,DMS × Ô 1 (+),DMS-05 kỳ vọng {} nhưng có {'eyes_closed': 1}
 dms,cab_1007,,lech_kich_ban,tb,DMS × Ô 1 (+),DMS-07 kỳ vọng {'eyes_closed': 1} nhưng có {'eyes_closed': 2}
-oms,3,ann=18,seat_theo_hong,tb,Bài 1 × Bài 4 (+),trung điểm hông ở S4 nhưng seat=S5
 oms,10,ann=63,ghe_tre_khong_tre,thap,Bài 1 (+),child_seat ở S3 không có nhãn person (mở ảnh xác nhận trống hay sót nhãn)
-oms,15,ann=107,seat_theo_hong,tb,Bài 1 × Bài 4 (+),trung điểm hông ở S4 nhưng seat=S5
 oms,15,ann=107;106,ghe_tre_lech,cao,Bài 1 (+),person ở trong child_seat #106 (S4) nhưng gắn seat=S5
-oms,15,ann=106,ghe_tre_khong_tre,thap,Bài 1 (+),child_seat ở S4 không có nhãn person (mở ảnh xác nhận trống hay sót nhãn)
 oms,18,ann=128,ghe_tre_khong_tre,thap,Bài 1 (+),child_seat ở S5 không có nhãn person (mở ảnh xác nhận trống hay sót nhãn)
 oms,33,ann=219,belt_khong_can_cu,tb,Bài 1 (+),"belt=fastened nhưng cả hai vai 6,7 đều không Visible"
 oms,36,ann=237,ghe_tre_khong_tre,thap,Bài 1 (+),child_seat ở S3 không có nhãn person (mở ảnh xác nhận trống hay sót nhãn)

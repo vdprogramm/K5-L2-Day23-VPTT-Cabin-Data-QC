@@ -25,11 +25,28 @@ Nhóm **VPTT** chọn nhờ AI viết quy tắc kiểm **`ear_vs_nhan`** (TODO-4
 
 4. **Ràng buộc**:
    - Chỉ dùng thư viện chuẩn Python (`csv`, `math`, `statistics`).
-   - Mỗi hàm xử lý gọn dưới 15 dòng logic chính, không đọc ảnh hay video.
+   - Mỗi hàm kiểm gọn, rõ ràng, không đọc ảnh hay video.
 
 ---
 
 ## Code sinh ra và các điểm nhóm đã sửa sau khi rà soát
+
+Đoạn xử lý cốt lõi tích hợp trong `todo4_dms_ear(L)` tại [src/kiem_cabin.py](../../src/kiem_cabin.py):
+
+```python
+med = {m: (statistics.median(v) if v else None) for m, v in open_vals.items()}
+bad = []
+for idx_m, mat in enumerate(("mattrai", "matphai")):
+    if not med[mat]:
+        continue
+    thr = 0.45 * med[mat]
+    low = [int(r["frame"]) for r in frs
+           if r["eye"] == "open" and ears[int(r["frame"])][idx_m] is not None
+           and ears[int(r["frame"])][idx_m] < thr]
+    for s, e in gop_frame(low):
+        if e - s + 1 >= 5:
+            bad.append((s, e, mat))
+```
 
 Những chỗ nhóm phải chỉnh sửa từ bản AI viết ban đầu trước khi tích hợp vào `src/kiem_cabin.py`:
 1. **Không dùng ngưỡng cứng `EAR < 0.2`**: bản nháp đầu AI có nhánh fallback `0.2`, dễ cờ nhầm người đeo kính có EAR mở tự nhiên chỉ ~`0.21` (bẫy `ear_thap_do_kinh` ở `cab_9002` và `cab_1003`). Nhóm giữ tuyệt đối quy tắc `0.45 * median(EAR lúc eye=open của chính clip đó)`.
@@ -38,18 +55,18 @@ Những chỗ nhóm phải chỉnh sửa từ bản AI viết ban đầu trướ
 
 ---
 
-## Thử trước khi tin (chạy kiểm chứng bằng Python trên dữ liệu tổng hợp)
+## Thử trước khi tin (chạy kiểm thử tự động trong `tests/test_qc.py`)
 
-Nhóm chạy kiểm thử độc lập trên 10 clip tổng hợp (mỗi clip 30 frame, chỉ dùng tọa độ giả lập cho 6 điểm mỗi mắt):
+Kiểm thử được tự động hoá trong `CabinQCRulesTest.test_todo4_ear_5_bad_and_5_good_synthetic` tại [tests/test_qc.py](../../tests/test_qc.py) (chạy trực tiếp bằng `python -m unittest tests/test_qc.py -v`), trên 10 clip tổng hợp (mỗi clip 30 frame, chỉ dùng tọa độ giả lập cho 6 điểm mắt):
 
 ### Bộ thử 1 — 5 ca SAI cố ý (kỳ vọng: đúng 5 cờ)
 - `syn_bad_1`..`syn_bad_5`: mỗi clip có 24 frame mở bình thường (`EAR = 0.30`, `eye = open`) và đoạn 6 frame (`10-15`) mắt trái bị tụt xuống `EAR = 0.05` (`< 0.45 * 0.30 = 0.135`) trong khi vẫn gán nhãn `eye = open`.
-- **Kết quả chạy thực tế**: ra đúng **5 cờ**:
-  - `('dms', 'syn_bad_1', '10-15', 'ear_vs_nhan', 'cao', 'DMS x Bai 3', 'mattrai')`
-  - `('dms', 'syn_bad_2', '10-15', 'ear_vs_nhan', 'cao', 'DMS x Bai 3', 'mattrai')`
-  - `('dms', 'syn_bad_3', '10-15', 'ear_vs_nhan', 'cao', 'DMS x Bai 3', 'mattrai')`
-  - `('dms', 'syn_bad_4', '10-15', 'ear_vs_nhan', 'cao', 'DMS x Bai 3', 'mattrai')`
-  - `('dms', 'syn_bad_5', '10-15', 'ear_vs_nhan', 'cao', 'DMS x Bai 3', 'mattrai')`
+- **Kết quả chạy thực tế từ `todo4_dms_ear` (`qc.FLAGS`)**: ra đúng **5 cờ**:
+  - `('dms', 'syn_bad_1', '10-15', 'ear_vs_nhan', 'cao', 'DMS × Bài 3', 'eye=open nhưng EAR mattrai < 45% trung vị clip')`
+  - `('dms', 'syn_bad_2', '10-15', 'ear_vs_nhan', 'cao', 'DMS × Bài 3', 'eye=open nhưng EAR mattrai < 45% trung vị clip')`
+  - `('dms', 'syn_bad_3', '10-15', 'ear_vs_nhan', 'cao', 'DMS × Bài 3', 'eye=open nhưng EAR mattrai < 45% trung vị clip')`
+  - `('dms', 'syn_bad_4', '10-15', 'ear_vs_nhan', 'cao', 'DMS × Bài 3', 'eye=open nhưng EAR mattrai < 45% trung vị clip')`
+  - `('dms', 'syn_bad_5', '10-15', 'ear_vs_nhan', 'cao', 'DMS × Bài 3', 'eye=open nhưng EAR mattrai < 45% trung vị clip')`
 
 ### Bộ thử 2 — 5 ca ĐÚNG (kỳ vọng: đúng 0 cờ)
 1. `syn_good_1`: mở mắt bình thường cả clip (`EAR = 0.30`, `eye = open`).

@@ -87,5 +87,183 @@ class StudentToolsTest(unittest.TestCase):
                 xem.doc_frame("test.mp4", 9999)
 
 
+def _lam_diem_mat_ear(ear_val, outside="0"):
+    """Sinh 6 điểm mắt trái (14..21) giả lập có đúng tỷ lệ EAR mong muốn."""
+    y_off = 10.0 * ear_val
+    coords = {
+        14: (100.0, 100.0),
+        18: (120.0, 100.0),
+        15: (106.0, 100.0 - y_off),
+        21: (106.0, 100.0 + y_off),
+        17: (114.0, 100.0 - y_off),
+        19: (114.0, 100.0 + y_off),
+    }
+    return [
+        {"point_id": str(pid), "x": f"{x:.2f}", "y": f"{y:.2f}",
+         "occluded": "0", "outside": outside}
+        for pid, (x, y) in coords.items()
+    ]
+
+
+class CabinQCRulesTest(unittest.TestCase):
+    def test_todo4_ear_5_bad_and_5_good_synthetic(self):
+        frames = {}
+        diem = {}
+        for idx in range(1, 6):
+            clip = f"syn_bad_{idx}"
+            frames[clip] = [{"clip": clip, "frame": str(f), "eye": "open"} for f in range(30)]
+            for f in range(30):
+                ear = 0.05 if 10 <= f <= 15 else 0.30
+                diem[(clip, f)] = _lam_diem_mat_ear(ear)
+        good_specs = [
+            ("syn_good_1", lambda f: ("open", 0.30, "0")),
+            ("syn_good_2", lambda f: ("open", 0.20, "0")),
+            ("syn_good_3", lambda f: ("closed" if 10 <= f <= 19 else "open", 0.05 if 10 <= f <= 19 else 0.30, "0")),
+            ("syn_good_4", lambda f: ("open", 0.05 if 10 <= f <= 12 else 0.30, "0")),
+            ("syn_good_5", lambda f: ("open", 0.05 if 10 <= f <= 15 else 0.30, "1" if 10 <= f <= 15 else "0")),
+        ]
+        for clip, fn in good_specs:
+            frames[clip] = []
+            for f in range(30):
+                eye, ear, out = fn(f)
+                frames[clip].append({"clip": clip, "frame": str(f), "eye": eye})
+                diem[(clip, f)] = _lam_diem_mat_ear(ear, outside=out)
+        with patch.object(qc, "FLAGS", []):
+            qc.todo4_dms_ear({"frames": frames, "diem": diem})
+            bad_flags = [fl for fl in qc.FLAGS if fl["doi_tuong"].startswith("syn_bad_")]
+            good_flags = [fl for fl in qc.FLAGS if fl["doi_tuong"].startswith("syn_good_")]
+            self.assertEqual([(fl["doi_tuong"], fl["vi_tri"], fl["quy_tac"]) for fl in bad_flags],
+                             [(f"syn_bad_{i}", "10-15", "ear_vs_nhan") for i in range(1, 6)])
+            self.assertEqual(good_flags, [])
+
+    def test_todo6_no_false_thieu_mat_na_when_seat_mislabeled(self):
+        L = {
+            "coco": {"images": [{"id": 1, "width": 1280, "height": 800}]},
+            "ten_lop": {1: "person", 4: "seatbelt"},
+            "vung_ghe": {"S2": [90, 430, 510, 800], "S3": [830, 120, 1100, 400], "S4": [530, 120, 750, 400]},
+            "anh": {1: [
+                {"id": 10, "category_id": 1, "attributes": {"seat": "S4", "belt": "fastened"}},
+                {"id": 11, "category_id": 4, "attributes": {"part": "diagonal", "seat": "S3"}, "segmentation": []},
+                {"id": 12, "category_id": 1, "attributes": {"seat": "S2", "belt": "fastened"}},
+            ]},
+            "pose": {
+                10: {
+                    6: {"x": "960", "y": "200", "occluded": "0", "outside": "0"},
+                    12: {"x": "960", "y": "300", "occluded": "0", "outside": "0"},
+                    13: {"x": "900", "y": "300", "occluded": "0", "outside": "0"},
+                },
+                12: {
+                    6: {"x": "300", "y": "500", "occluded": "0", "outside": "0"},
+                    12: {"x": "300", "y": "600", "occluded": "0", "outside": "0"},
+                    13: {"x": "240", "y": "600", "occluded": "0", "outside": "0"},
+                },
+            },
+        }
+        with patch.object(qc, "FLAGS", []):
+            qc.todo6_bai2_mat_na(L)
+            self.assertEqual([(fl["quy_tac"], fl["vi_tri"]) for fl in qc.FLAGS],
+                             [("thieu_mat_na", "ann=12")])
+
+    def test_todo3_no_false_su_kien_vs_frame_on_overlapping_duplicate(self):
+        frs = [{"frame": str(f), "eye": "closed" if 150 <= f <= 185 else "open",
+                "mouth": "closed", "head": "front", "gaze": "road"} for f in range(210)]
+        L = {
+            "frames": {"c1": frs, "c2": frs},
+            "events": {
+                "c1": [
+                    {"row": "1", "event": "eyes_closed", "start": "150", "end": "185"},
+                    {"row": "2", "event": "eyes_closed", "start": "156", "end": "194"},
+                ],
+                "c2": [
+                    {"row": "3", "event": "eyes_closed", "start": "10", "end": "40"},
+                ],
+            },
+        }
+        with patch.object(qc, "FLAGS", []):
+            qc.todo3_dms_su_kien_vs_frame(L)
+            c1_rules = [fl["quy_tac"] for fl in qc.FLAGS if fl["doi_tuong"] == "c1"]
+            c2_rules = [fl["quy_tac"] for fl in qc.FLAGS if fl["doi_tuong"] == "c2"]
+            self.assertEqual(c1_rules, ["chong_lan"])
+            self.assertIn("su_kien_vs_frame", c2_rules)
+
+    def test_oms_advanced_no_cascading_duplicates(self):
+        L = {
+            "ten_lop": {1: "person", 2: "child_seat"},
+            "vung_ghe": {"S3": [830, 120, 1100, 400], "S4": [530, 120, 750, 400], "S5": [180, 120, 450, 400]},
+            "anh": {15: [
+                {"id": 106, "category_id": 2, "bbox": [870, 175, 87, 155], "attributes": {"seat": "S3"}},
+                {"id": 107, "category_id": 1, "bbox": [867, 202, 95, 122],
+                 "attributes": {"seat": "S5", "age": "child", "belt": "unknown"}},
+                {"id": 15, "category_id": 1, "bbox": [247, 132, 149, 194],
+                 "attributes": {"seat": "S5", "age": "adult", "belt": "fastened"}},
+                {"id": 18, "category_id": 1, "bbox": [566, 133, 151, 193],
+                 "attributes": {"seat": "S5", "age": "adult", "belt": "fastened"}},
+            ]},
+            "pose": {
+                107: {12: {"x": "930", "y": "290", "occluded": "0", "outside": "0"},
+                      13: {"x": "890", "y": "290", "occluded": "0", "outside": "0"}},
+                15: {6: {"x": "340", "y": "200", "occluded": "0", "outside": "0"},
+                     12: {"x": "340", "y": "290", "occluded": "0", "outside": "0"},
+                     13: {"x": "290", "y": "290", "occluded": "0", "outside": "0"}},
+                18: {6: {"x": "660", "y": "200", "occluded": "0", "outside": "0"},
+                     12: {"x": "660", "y": "290", "occluded": "0", "outside": "0"},
+                     13: {"x": "610", "y": "290", "occluded": "0", "outside": "0"}},
+            },
+        }
+        with patch.object(qc, "FLAGS", []):
+            qc.tuychon_oms_nang_cao(L)
+            self.assertEqual([(fl["quy_tac"], fl["vi_tri"]) for fl in qc.FLAGS],
+                             [("ghe_tre_lech", "ann=107;106")])
+
+    def test_hoso_advanced_identity_and_gps_trap(self):
+        L = {"manifest": [
+            {"file": "tran.thi.binh_dms03.mp4", "ghi_chu": ""},
+            {"file": "cab_2078.mp4", "ghi_chu": "bãi thử 21.0131, 105.7768"},
+            {"file": "cab_2276.mp4", "ghi_chu": "xe 30A-512.34, cửa trái"},
+            {"file": "cab_2019.mp4", "ghi_chu": "GPS tắt khi thu"},
+        ]}
+        with patch.object(qc, "FLAGS", []):
+            qc.hoso_danh_tinh_co_ban(L)
+            qc.tuychon_danh_tinh_nang_cao(L)
+            self.assertEqual(
+                [(fl["doi_tuong"], fl["quy_tac"]) for fl in qc.FLAGS],
+                [
+                    ("tran.thi.binh_dms03.mp4", "danh_tinh_ten_nang_cao"),
+                    ("cab_2078.mp4", "danh_tinh_gps_nang_cao"),
+                    ("cab_2276.mp4", "danh_tinh_bien_so"),
+                ],
+            )
+
+    def test_cab_l01_perfect_required_score_and_b01_report_reproducible(self):
+        root = Path(__file__).resolve().parents[1]
+        funcs = (
+            qc.hoso_danh_tinh_co_ban, qc.dms_bang_su_kien, qc.oms_bai1_co_ban,
+            qc.todo1_hoso_phieu, qc.todo2_hoso_chia_tap_ma_tran,
+            qc.todo3_dms_su_kien_vs_frame, qc.todo4_dms_ear,
+            qc.todo5_bai3_cau_truc, qc.todo6_bai2_mat_na, qc.todo7_bai4_pose,
+            qc.tuychon_danh_tinh_nang_cao, qc.tuychon_dms_mar_kich_ban,
+            qc.tuychon_oms_nang_cao, qc.tuychon_bai3_vi_tri,
+        )
+        with patch.object(qc, "FLAGS", []):
+            L_l01 = qc.nap_lo(str(root / "luyen" / "CAB-L01"))
+            for fn in funcs:
+                fn(L_l01)
+            dap_an = grade.doc_bang(root / "luyen" / "dap_an_CAB-L01.csv", grade.COT_DAP_AN)
+            _, _, _, tong_loi, dung, nham, _, _, _ = grade.cham(qc.FLAGS, dap_an)
+            rec_req = grade.ti_le(dung[grade.BAT_BUOC], tong_loi[grade.BAT_BUOC])
+            prec_req = grade.ti_le(dung[grade.BAT_BUOC], dung[grade.BAT_BUOC] + nham[grade.BAT_BUOC])
+            rec_bon = grade.ti_le(dung[grade.DIEM_CONG], tong_loi[grade.DIEM_CONG])
+            self.assertEqual(rec_req, 1.0)
+            self.assertEqual(prec_req, 1.0)
+            self.assertEqual(grade.diem_script(rec_req, prec_req), 40)
+            self.assertEqual(rec_bon, 1.0)
+        with patch.object(qc, "FLAGS", []):
+            L_b01 = qc.nap_lo(str(root / "lo" / "CAB-B01"))
+            for fn in funcs:
+                fn(L_b01)
+            submitted = grade.doc_bang(root / "ket-qua" / "report_CAB-B01.csv", grade.COT_DOI_CHIEU)
+            self.assertEqual(grade.doi_chieu_report(qc.FLAGS, submitted), (0, 0))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,14 +7,14 @@
 ## Phần việc và bằng chứng
 
 - **Thực hiện TODO-6, TODO-7 và OMS nâng cao (`src/kiem_cabin.py`)**:
-  - TODO-6 (`todo6_bai2_mat_na`): rasterize đa giác `seatbelt` bằng `PIL` + `numpy`, phát hiện `thieu_mat_na` (tránh lặp khi cả hai vai bị che), `mat_na_trung` (>30% diện tích nhỏ hơn), và `mat_na_phu_tay` (cổ tay 10/11 Visible rơi vào mặt nạ dây chéo).
+  - TODO-6 (`todo6_bai2_mat_na`): rasterize đa giác `seatbelt` bằng `PIL` + `numpy`, phát hiện `thieu_mat_na` (tránh lặp khi cả hai vai bị che và tránh cờ hệ quả khi người ngồi bị gán nhầm `seat` nhưng ghế thật theo hông đã có mặt nạ `diagonal`), `mat_na_trung` (>30% diện tích nhỏ hơn), và `mat_na_phu_tay` (cổ tay 10/11 Visible rơi vào mặt nạ dây chéo).
   - TODO-7 (`todo7_bai4_pose`): phát hiện `thieu_pose`, `pose_occ_out`, `pose_thieu_scope` (`<6` điểm Visible còn mốc đầu nhưng thiếu `UNCERTAIN_SCOPE`), và `pose_dao_lr` (chỉ kiểm vai 6–7 và hông 12–13, giữ nguyên ngoại lệ khoanh tay).
-  - OMS nâng cao (`tuychon_oms_nang_cao`): kiểm tra `seat_theo_hong` dựa trên `so_do_ghe.json`, `belt_khong_can_cu`, `ghe_tre_lech`, và cờ ứng viên mức thấp `ghe_tre_khong_tre`.
-- **Kiểm ảnh xác nhận toàn bộ cờ OMS (`ket-qua/issue_list.csv`, `I-001`..`I-020`)**: chạy `src/xem.py oms` và mở xem trực tiếp **toàn bộ 11/11 cờ OMS mức `cao`** cùng **9 cờ OMS mức `tb`/`thap`** (lưu tại `ket-qua/issue/oms_*.png`), đồng thời rà 10 ảnh OMS không bị cờ (`oms_4, 14, 25, 29, 34` và `20, 22, 24, 30, 32`).
+  - OMS nâng cao (`tuychon_oms_nang_cao`): kiểm tra `seat_theo_hong` dựa trên `so_do_ghe.json`, `belt_khong_can_cu`, `ghe_tre_lech`, và cờ ứng viên mức thấp `ghe_tre_khong_tre` (chỉ cờ khi `child_seat` không có box `person` nào nằm bên trong).
+- **Kiểm ảnh xác nhận toàn bộ cờ OMS (`ket-qua/issue_list.csv`, `I-001`..`I-018`)**: chạy `src/xem.py oms` và mở xem trực tiếp **toàn bộ 10/10 cờ OMS mức `cao`** cùng **8 cờ OMS mức `tb`/`thap`** (lưu tại `ket-qua/issue/oms_*.png`), đồng thời rà 10 ảnh OMS không bị cờ (`oms_4, 7, 14, 25, 34` và `20, 22, 24, 29, 30`).
 
 ## Điều rút ra
 
-Qua mở ảnh kiểm chứng **6 cờ `ghe_tre_khong_tre`** (mức `thap`), bài học rõ nhất là không bao giờ kết luận máy móc trước khi nhìn ảnh:
-- 4 ảnh (`oms_10`, `oms_18`, `oms_37`, `oms_39` — `I-017`..`I-020`) là **ghế trẻ em trống thật** (`hop_le`).
-- 1 ảnh (`oms_15`, `I-005`) có trẻ ngồi trong ghế trẻ em tại `S4` nhưng người gán nhãn ghi nhầm `seat=S5`.
-- Đặc biệt tại **`oms_36` (`#237`, `I-016`)**, ảnh cho thấy **có em bé ngồi rõ ràng trong ghế trẻ em `S3` nhưng bị bỏ sót hoàn toàn box `person` và `pose`**. Nếu bỏ qua cờ ứng viên mức `thap` này, lỗi sót nhãn trẻ (nhóm đối tượng an toàn ưu tiên cao trong cabin) sẽ lọt qua khâu QC. Ngoài ra, ở `oms_38` (`I-012`/`I-013`), việc mở ảnh giúp phát hiện `thieu_mat_na` ở `S4` chỉ là cờ hệ quả do `#246` ngồi `S3` (đã có dây `#247`) bị gán nhầm `seat=S4`.
+Qua mở ảnh kiểm chứng **5 cờ `ghe_tre_khong_tre`** (mức `thap`) và **ảnh `oms_38` (`I-011`)**, bài học rõ nhất là không bao giờ kết luận máy móc trước khi nhìn ảnh:
+- 4 ảnh (`oms_10`, `oms_18`, `oms_37`, `oms_39` — `I-015`..`I-018`) là **ghế trẻ em trống thật** (`hop_le`).
+- Đặc biệt tại **`oms_36` (`#237`, `I-014`)**, ảnh cho thấy **có em bé ngồi rõ ràng trong ghế trẻ em `S3` nhưng bị bỏ sót hoàn toàn box `person` và `pose`**. Nếu bỏ qua cờ ứng viên mức `thap` này, lỗi sót nhãn trẻ (nhóm đối tượng an toàn ưu tiên cao trong cabin) sẽ lọt qua khâu QC.
+- Ngoài ra, ở `oms_38` (`I-011`), việc đối chiếu ảnh cùng vị trí hông 12–13 cho thấy `#246` ngồi ở `S3` (đã có mặt nạ `#247`) nhưng bị gán nhầm `seat=S4`; nhờ vậy nhóm bổ sung kiểm tra theo hông trong `todo6_bai2_mat_na` để triệt tiêu cờ nhầm hệ quả `thieu_mat_na` trên cả lô luyện (`oms_3` ảnh `#19`) lẫn lô chấm (`oms_38` ảnh `#246`).
